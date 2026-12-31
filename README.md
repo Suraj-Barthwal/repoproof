@@ -1,63 +1,97 @@
+<div align="center">
+
 # RepoProof
 
-RepoProof audits a public GitHub repository's README against its source code. Each claim gets a
-verdict (supported, partial, not found or unverified) with the file, line and exact quote behind it.
+**Does the code do what the README says?**
 
-**Live app:** https://repoproof-l6vb.onrender.com (free hosting, so the first visit can take a minute to wake up)
+An AI agent reads a repository, checks every README claim against the source code, and shows the proof.
+If the AI invents the proof, plain code catches it.
 
-**Demo video (1 min):** https://youtu.be/jNPPqjdnRNE?si=Id1lyfxPbRzy5uim
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?logo=langgraph&logoColor=white)
+![Groq](https://img.shields.io/badge/Groq-gpt--oss-F55036)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 
-Built for the Zyrelyx Global AI Hackathon, December 2026.
+[**Open the live app**](https://repoproof-l6vb.onrender.com) · [**Watch the video**](https://youtu.be/jNPPqjdnRNE) · [Run it yourself](#run-it) · [How it works](#how-it-works)
 
-## Why it is different
+[![RepoProof start page: paste a public GitHub repository](docs/screenshots/home.png)](https://repoproof-l6vb.onrender.com)
 
-An LLM can invent evidence. RepoProof never takes its word for it: a plain Python guard searches the
-real file for every quote. If the quote is missing, the verdict is rejected and the Verifier must try
-again. After three failed attempts the claim is marked unverified and does not count towards the score.
+</div>
 
-## Features
+> The live app uses free hosting, so the first visit can take a minute to wake up.
 
-- Agents are orchestrated as a LangGraph state machine with retry and search-again loops
-- The guard rejects any quote that does not occur in the cited file
-- Code search uses BM25 over overlapping 40-line chunks
-- Runs, claims and traces are stored in SQLite
-- The agent trace is streamed live to the browser with server-sent events
-- LLM replies are validated with Pydantic and retried once if invalid
-- Rate-limited Groq calls switch to a fallback model, then wait and retry
-- Finished audits are cached by commit
-- Each audit can be downloaded as a Markdown report
+## The story
 
-## Screenshots
+A README makes promises. *Passwords are hashed. Payments go through Stripe. Updates arrive in real time.*
+Before you trust a project, judge it or build on it, you want to know which of those promises are true. Reading
+all the code takes hours, so most people simply believe the page.
 
-**Start page**
+Asking an AI sounds like the answer, but it brings a new problem: **an AI can invent its evidence.** It can
+quote a line of code that looks right and does not exist.
 
-![RepoProof start page with a repository URL field](docs/screenshots/home.png)
+RepoProof is built around that problem. The AI may suggest a verdict, but it must also name a file and quote the exact
+code. Then a small piece of ordinary Python, the **guard**, opens the real file and looks for that quote.
+No quote, no verdict.
 
-**A real repository.** Each evidence link opens the exact line on GitHub.
+## Watch it work
 
-![Audit of python-dotenv with verdicts, evidence and the agent trace](docs/screenshots/real-repo.png)
+[![RepoProof launch video](docs/screenshots/video.jpg)](https://youtu.be/jNPPqjdnRNE)
 
-**The guard rejecting a wrong quote from the LLM.** The Verifier has to try again before the claim is accepted.
+**[Launch video, 2 minutes](https://youtu.be/jNPPqjdnRNE)**
 
-![Agent trace showing the guard rejecting a quote that is not in the file, then passing a real one](docs/screenshots/guard.png)
+## One audit, step by step
 
-**The test repository.** Claims about Stripe, WebSockets and two-factor authentication are not found in the code.
+These are real screenshots of the live app, taken on 31 December 2026.
 
-![Verdicts for the bundled test repository](docs/screenshots/test-repo.png)
+### 1. Give it a repository
 
-## Architecture
+Here it audits `python-dotenv`, a real open-source library. All five claims it checked were supported. Each verdict has a file, a line
+number and the quoted code, and the link opens that exact line on GitHub. The agent trace on the right shows
+every step, including searches that had to be repeated.
 
-```
-Browser (one HTML page)
-   | POST /api/runs            ^ server-sent events
-   v                           |
-FastAPI ----------------> SQLite: runs, claims, traces
-   |
-   v  LangGraph
-ingest -> extract -> retrieve -> verify -> guard -> record -> report
-                        ^           ^        |        |
-                        |           +-retry--+        |
-                        +---search again / next claim-+
+![Audit of python-dotenv: score 100, claims with quoted code, and the live agent trace](docs/screenshots/real-repo.png)
+
+### 2. The guard catches a fake
+
+For this run we ticked **Slip in one fake quote**. The Verifier cited `tinytasks/main.py` with a quote that is not there. The guard
+rejected it, the Verifier had to try again, and only a real quote was accepted.
+
+![Agent trace: a fabricated quote is rejected, then a real quote passes at tinytasks/main.py line 21](docs/screenshots/guard.png)
+
+### 3. The README's lies come out
+
+The bundled test repository has a README with deliberate lies. It scored **55 out of 100**. The title limit is
+120 characters and not the promised 200, and there is no trash folder, no WebSocket, no Stripe and no two-factor
+login in the code.
+
+![Verdicts for the test repository: one partial claim and four claims that were not found](docs/screenshots/test-repo.png)
+
+## Four possible verdicts
+
+| Verdict | Meaning | Score |
+|---|---|---|
+| **Supported** | The code backs the claim | 1 |
+| **Partial** | Only part of the claim is true | 0.5 |
+| **Not found** | A second search found nothing either | 0 |
+| **Unverified** | The guard rejected three attempts in a row | Not counted |
+
+The final score is the average of the judged claims. Unverified claims are shown separately.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[GitHub repository] --> B[Ingest]
+  B --> C[Extractor<br/>finds claims]
+  C --> D[Retriever<br/>searches code]
+  D --> E[Verifier<br/>verdict and quote]
+  E --> F{Guard<br/>is the quote real?}
+  F -->|no, try again| E
+  F -->|nothing found, search again| D
+  F -->|yes| G[Recorder]
+  G -->|next claim| D
+  G -->|all done| H[Report]
 ```
 
 | Step | What it does | Uses the LLM |
@@ -69,8 +103,16 @@ ingest -> extract -> retrieve -> verify -> guard -> record -> report
 | Guard | Checks that the quote exists, and asks for a second search before accepting "not found" | No |
 | Recorder, Reporter | Save each verdict, then compute the score and coverage | No |
 
-Score: supported = 1, partial = 0.5, not found = 0, averaged over judged claims. Unverified claims are
-left out of the score and shown separately.
+### Under the hood
+
+- Agents are orchestrated as a LangGraph state machine with retry and search-again loops
+- Code search uses BM25 over overlapping 40-line chunks
+- LLM replies are validated with Pydantic and retried once if invalid
+- Rate-limited Groq calls switch to a fallback model, then wait and retry
+- The agent trace is streamed live to the browser with server-sent events
+- Runs, claims and traces are stored in SQLite
+- Finished audits are cached by commit
+- Each audit can be downloaded as a Markdown report
 
 ## What you need
 
@@ -134,7 +176,7 @@ clearly because the verdicts are weaker.
 To see it catch problems, select **Try the test repo**, whose README contains deliberate lies. Tick
 **Slip in one fake quote** first to watch the guard reject fabricated evidence.
 
-### Tests and evaluation
+## Tests and evaluation
 
 ```
 .venv\Scripts\python -m pytest -q
@@ -144,12 +186,12 @@ To see it catch problems, select **Try the test repo**, whose README contains de
 
 The last command needs a Groq key.
 
-### Deploy on Render
+## Deploy on Render
 
 `render.yaml` describes the service. In Render choose New, then Blueprint, select this repository and
 enter `GROQ_API_KEY`. `GITHUB_TOKEN` is optional and raises the GitHub API limit.
 
-## Error and edge-case handling
+## When things go wrong
 
 | Problem | Behaviour |
 |---|---|
@@ -167,7 +209,7 @@ enter `GROQ_API_KEY`. `GITHUB_TOKEN` is optional and raises the GitHub API limit
 
 Repository code is never executed. Only github.com URLs are accepted. Secrets live in environment variables.
 
-## Evaluation
+## How well does it do?
 
 `evals/labels.json` holds 10 labelled claims about the bundled test repository. Measured results are
 in `evals/results_*.json`.
@@ -194,7 +236,7 @@ repository, so it is a sanity check and not a benchmark.
 | `tests/`, `evals/` | Automated tests and the labelled evaluation |
 | `docs/` | Screenshots and the [project explainer PDF](docs/RepoProof_Explainer.pdf) |
 
-## Limitations
+## What it cannot do
 
 - The guard proves that a quote exists. Whether the quote supports the claim is still the LLM's judgement. It can
   accept a description inside a source file, such as text on a web page, as proof.
@@ -207,7 +249,8 @@ repository, so it is a sanity check and not a benchmark.
 
 ## Credits
 
+Built as a team project for the Zyrelyx Global AI Hackathon, December 2026.
+
 FastAPI, Uvicorn, LangGraph, rank-bm25, HTTPX, Pydantic and python-dotenv. LLM inference by Groq running
 OpenAI's gpt-oss open-weight models. The PDF is made with ReportLab. Developed with AI coding assistance
-from Claude Code. The demo video's voiceover is AI generated with Kokoro (open source). All application code was written during the hackathon window.
-
+from Claude Code. The video's voiceover is AI generated with Kokoro (open source). Video music: Sascha Ende (ende.app), CC BY 4.0. All application code was written during the hackathon window.
