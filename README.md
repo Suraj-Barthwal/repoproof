@@ -210,3 +210,4 @@ repository, so it is a sanity check and not a benchmark.
 FastAPI, Uvicorn, LangGraph, rank-bm25, HTTPX, Pydantic and python-dotenv. LLM inference by Groq running
 OpenAI's gpt-oss open-weight models. The PDF is made with ReportLab. Developed with AI coding assistance
 from Claude Code. The demo video's voiceover is AI generated with Kokoro (open source). All application code was written during the hackathon window.
+
