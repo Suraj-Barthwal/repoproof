@@ -1,4 +1,6 @@
+import io
 import json
+import tarfile
 import threading
 import time
 
@@ -77,14 +79,49 @@ def test_ingest_over_http_does_not_leak_token(monkeypatch):
 
     def handler(req):
         if req.url.host == "raw.githubusercontent.com":
-            seen.append(req.headers.get("authorization", ""))
+            seen.append(req.headers.get("authorization"))
             return httpx.Response(200, text="# Hi" if "README" in req.url.path else "print('hello')")
         return httpx.Response(200, json={"tree": [{"path": p, "type": "blob", "size": 9}
                                                   for p in ("README.md", "a b.py")]})
     client = httpx.Client(transport=httpx.MockTransport(handler), base_url="https://api.github.com",
                           headers={"Authorization": "Bearer secret"})
     repo = github.ingest(github.Repo("o/r", "abc"), client)
-    assert set(repo.files) == {"README.md", "a b.py"} and seen == ["", ""]
+    assert set(repo.files) == {"README.md", "a b.py"} and seen == [None, None]
+
+
+def limited_github(refs, archive=b""):
+    seen = []
+
+    def handler(req):
+        if req.url.host == "api.github.com":
+            return httpx.Response(403)
+        seen.append(req.headers.get("authorization"))
+        return refs if req.url.host == "github.com" else httpx.Response(200, content=archive)
+    return lambda: httpx.Client(transport=httpx.MockTransport(handler), base_url="https://api.github.com",
+                                headers={"Authorization": "Bearer secret"}), seen
+
+
+def test_api_rate_limit_falls_back_to_archive():
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        for path, text in {"r-abc/README.md": "# Hi", "r-abc/src/a.py": "print('hello')", "r-abc/logo.png": "x"}.items():
+            info = tarfile.TarInfo(path)
+            info.size = len(text)
+            tar.addfile(info, io.BytesIO(text.encode()))
+    sha = "a" * 40
+    refs = httpx.Response(200, text=f"001e# service=git-upload-pack\n0000015a{sha} HEAD\0symref=HEAD:refs/heads/dev x\n")
+    new_client, seen = limited_github(refs, buffer.getvalue())
+    repo = github.resolve("https://github.com/o/r", new_client())
+    assert (repo.name, repo.sha, repo.branch) == ("o/r", sha, "dev")
+    github.ingest(repo, new_client())
+    assert repo.files == {"README.md": "# Hi", "src/a.py": "print('hello')"}
+    assert seen == [None, None]     # the API token never leaves api.github.com
+
+
+def test_fallback_reports_missing_repository():
+    new_client, _ = limited_github(httpx.Response(401))
+    with pytest.raises(github.IngestError, match="not found"):
+        github.resolve("https://github.com/o/r", new_client())
 
 
 def test_index_finds_camel_case_and_skips_docs():
