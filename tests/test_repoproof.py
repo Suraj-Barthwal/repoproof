@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 
 import httpx
 import pytest
@@ -6,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from repoproof import agents, api, config, github, graph, guard, llm, store
 from repoproof.retrieval import Index, tokenize
-from repoproof.schemas import Claim, Draft
+from repoproof.schemas import Claim, Draft, draft_schema
 
 FILES = {"app/db.py": "import sqlite3\n\n\ndef connect():\n    con = sqlite3.connect('x.db')\n    return con\n",
          "README.md": "# Demo\n- Stores data in a SQLite database\n"}
@@ -30,6 +32,16 @@ def test_guard_accepts_real_quote_with_line_numbers():
 def test_guard_rejects(path, quote, reason):
     r = guard.check(FILES, path, quote)
     assert not r.ok and reason in r.reason
+
+
+def test_guard_tolerates_typographic_hyphens_only():
+    files = {"a.py": "message = 'rate-limited call'"}
+    assert guard.check(files, "a.py", "message = \u2018rate\u2011limited call\u2019").ok
+    assert not guard.check(files, "a.py", "message = 'rate_limited call'").ok
+
+
+def test_verifier_can_only_cite_files_it_was_shown():
+    assert draft_schema(["a.py", "a.py", "b.py"])["properties"]["file_path"]["enum"] == ["a.py", "b.py", ""]
 
 
 def test_requirements_txt_counts_as_evidence():
@@ -101,12 +113,15 @@ def test_fence_marker_is_unpredictable():
 def run_graph(monkeypatch, drafts, **kw):
     """Drive the real graph with a scripted Verifier."""
     drafts, feedback, log = iter(drafts), [], []
+    shown = kw.pop("shown", [])
+    files = kw.pop("files", FILES)
 
     def fake(_llm, claim, chunks, fb):
+        shown.append([(c.path, c.start) for c in chunks])
         feedback.append(fb)
         return next(drafts)
     monkeypatch.setattr(agents, "verify_llm", fake)
-    repo = github.Repo("o/r", "abc", files=FILES, readme_path="README.md", readme=FILES["README.md"])
+    repo = github.Repo("o/r", "abc", files=files, readme_path="README.md", readme=FILES["README.md"])
 
     class Stub:
         calls = tokens = 0
@@ -133,10 +148,18 @@ def test_persistent_fake_becomes_unverified_and_never_scores(monkeypatch):
     assert len(feedback) == 3 and out["report"]["score"] is None
 
 
-def test_not_found_needs_a_second_search(monkeypatch):
-    miss = Draft(verdict="not_found", next_query="sqlite3 connect")
-    out, _, log = run_graph(monkeypatch, [miss, miss])
-    assert out["results"][0]["verdict"] == "not_found" and out["results"][0]["searches"] == 2
+def test_second_search_adds_to_the_first(monkeypatch):
+    shown, files = [], {**FILES, "app/cache.py": "def remember(value):\n    redis_client.set('k', value)\n"}
+    miss = Draft(verdict="not_found", next_query="redis_client")
+    out, _, _ = run_graph(monkeypatch, [miss, GOOD], shown=shown, files=files)
+    assert shown == [[("app/db.py", 1)], [("app/cache.py", 1), ("app/db.py", 1)]]
+    assert out["results"][0]["verdict"] == "supported" and out["results"][0]["searches"] == 2
+
+
+def test_not_found_stands_when_the_second_search_is_empty(monkeypatch):
+    shown = []
+    out, _, _ = run_graph(monkeypatch, [Draft(verdict="not_found", next_query="kafka")], shown=shown)
+    assert out["results"][0]["verdict"] == "not_found" and len(shown) == 1
 
 
 def test_fault_injection_is_caught(monkeypatch):
@@ -192,6 +215,22 @@ def test_bad_key_or_daily_quota_raises(reply):
     with pytest.raises(llm.LLMUnavailable):
         c.ask("s", "u", Draft, {})
     assert sleeps == []
+
+
+def test_audits_take_turns_so_a_rate_limited_one_is_not_starved():
+    active, overlaps = [], []
+
+    def handler(req):
+        active.append(1)
+        overlaps.append(len(active))
+        time.sleep(0.02)
+        active.pop()
+        return ok(DRAFT)
+    clients = [llm.LLM(transport=httpx.MockTransport(handler)) for _ in range(4)]
+    threads = [threading.Thread(target=c.ask, args=("s", "u", Draft, {})) for c in clients]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert overlaps == [1, 1, 1, 1]
 
 
 # ---- API

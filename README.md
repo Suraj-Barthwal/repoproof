@@ -25,8 +25,6 @@ again. After three failed attempts the claim is marked unverified and does not c
 
 ## Screenshots
 
-These were taken in keyword mode, without an LLM key.
-
 **Start page**
 
 ![RepoProof start page with a repository URL field](docs/screenshots/home.png)
@@ -35,9 +33,9 @@ These were taken in keyword mode, without an LLM key.
 
 ![Audit of python-dotenv with verdicts, evidence and the agent trace](docs/screenshots/real-repo.png)
 
-**The guard rejecting a fake quote.** The Verifier has to try again before the claim is accepted.
+**The guard rejecting a wrong quote from the LLM.** The Verifier has to try again before the claim is accepted.
 
-![Agent trace showing the guard rejecting a fabricated quote, then passing a real one](docs/screenshots/guard.png)
+![Agent trace showing the guard rejecting a quote that is not in the file, then passing a real one](docs/screenshots/guard.png)
 
 **The test repository.** Claims about Stripe, WebSockets and two-factor authentication are not found in the code.
 
@@ -155,6 +153,7 @@ enter `GROQ_API_KEY`. `GITHUB_TOKEN` is optional and raises the GitHub API limit
 | "Not found" on the first search | The Verifier proposes new search terms and searches once more |
 | Invalid JSON from the LLM | Strict schema, Pydantic validation, one retry |
 | Groq rate limit | Fallback model, then wait as instructed by `retry-after` |
+| Several audits at once | They take turns on the Groq quota, so none is starved |
 | Groq quota used up or key rejected | The run continues in keyword mode and says so |
 | Prompt injection in a repository | Content is fenced with a random marker and treated as data; the guard still applies |
 | Private, missing or empty repository, or no README | A clear message |
@@ -166,7 +165,15 @@ Repository code is never executed. Only github.com URLs are accepted. Secrets li
 ## Evaluation
 
 `evals/labels.json` holds 10 labelled claims about the bundled test repository. Measured results are
-in `evals/results_*.json`. The keyword baseline scores 6 of 10. This is a small set written for a small
+in `evals/results_*.json`.
+
+| Engine | Correct |
+|---|---|
+| LLM (gpt-oss on Groq) | 9 of 10 |
+| Keyword baseline, no LLM | 6 of 10 |
+
+During the LLM run the guard rejected three quotes that were not in the code, and the Verifier corrected
+each one. The single miss is a claim that is half true: tasks can be deleted, but not restored. This is a small set written for a small
 repository, so it is a sanity check and not a benchmark.
 
 ## Project layout
@@ -184,11 +191,14 @@ repository, so it is a sanity check and not a benchmark.
 
 ## Limitations
 
-- The guard proves that a quote exists. Whether the quote supports the claim is still the LLM's judgement.
+- The guard proves that a quote exists. Whether the quote supports the claim is still the LLM's judgement. It can
+  accept a description inside a source file, such as text on a web page, as proof.
+- Results can vary slightly between runs because the LLM words claims differently.
 - "Not found" means not found in the files that were read. Check the skipped-files list.
 - Static reading only: performance and runtime behaviour cannot be verified.
 - Free hosting sleeps when idle, and its SQLite file is lost on restart.
-- Groq's free tier has low limits, so a 10-claim audit can take several minutes.
+- Groq's free tier has low limits, 100 requests a day per model at the time of writing. A 5-claim audit usually takes
+  about a minute, longer when several run at once.
 
 ## Credits
 

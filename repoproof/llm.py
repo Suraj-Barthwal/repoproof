@@ -1,5 +1,6 @@
 """Groq client: strict JSON schema, validation retry, backoff and model fallback."""
 import json
+import threading
 import time
 
 import httpx
@@ -10,6 +11,9 @@ from . import config
 URL = "https://api.groq.com/openai/v1/chat/completions"
 MAX_WAIT = 65       # a longer wait means a daily quota, not a per-minute limit
 MAX_ROUNDS = 5
+# All audits share one Groq quota. Taking turns, including while waiting out a rate limit,
+# stops one audit from starving another until it gives up.
+_turn = threading.Lock()
 
 
 class LLMUnavailable(Exception):
@@ -27,6 +31,10 @@ class LLM:
         self.http.close()
 
     def _post(self, messages: list[dict], name: str, schema: dict) -> str:
+        with _turn:
+            return self._post_now(messages, name, schema)
+
+    def _post_now(self, messages: list[dict], name: str, schema: dict) -> str:
         """One completed call. 429 switches model first, then waits."""
         for round_no in range(MAX_ROUNDS):
             waits = []

@@ -124,8 +124,8 @@ def story():
             "searched for in the actual file. If it is not there, the verdict is rejected and the Verifier must try "
             "again. After three failed attempts the claim is marked unverified."),
           Spacer(1, 4), Image(str(ROOT / "docs" / "screenshot.png"), width=WIDTH, height=WIDTH * 900 / 1280),
-          P("An audit of the bundled test repository, whose README contains deliberate lies. "
-            "This run used keyword mode with one fake quote inserted.", cap), PageBreak(),
+          P("An audit of the open-source project python-dotenv. The red line in the trace is the guard "
+            "rejecting a quote from the LLM that is not in the file.", cap), PageBreak(),
           P("How it works", h2), Pipeline(), Spacer(1, 8),
           table([["Step", "Role"],
                  ["Ingest", "Pins the latest commit and reads up to 60 text files. Repository code is never executed."],
@@ -144,6 +144,7 @@ def story():
                  ["The LLM fabricates a quote", "Rejected with a reason, up to two retries, then unverified."],
                  ["Invalid JSON", "Strict schema, Pydantic validation and one retry."],
                  ["Groq rate limit", "Switch to a fallback model, then wait as long as Groq asks."],
+                 ["Several audits at once", "They take turns on the Groq quota, so none is starved."],
                  ["Groq quota used up", "The audit continues in keyword mode, labelled as weaker."],
                  ["Malicious text in a repository", "Fenced with a random marker and treated as data. The guard still applies."],
                  ["Large repository", "Limits apply, and every skipped file is listed in the report."],
@@ -152,7 +153,8 @@ def story():
           P("Measured results", h2),
           P("Ten labelled claims about the bundled test repository: five true, two partly true and three false."),
           table(results(), [0.34, 0.16, 0.5]),
-          P("This is a small set written for a small repository. It is a sanity check, not a benchmark. Automated tests "
+          P("In the LLM run, the Verifier corrected every rejected quote. Its one miss is a half-true claim: tasks can be "
+            "deleted but not restored. This is a small set written for a small repository. It is a sanity check, not a benchmark. Automated tests "
             "cover the guard, retry loops, rate-limit handling, input validation and the full audit flow.",
             ParagraphStyle("y", parent=body, spaceBefore=8)),
           P("Try it", h2)]

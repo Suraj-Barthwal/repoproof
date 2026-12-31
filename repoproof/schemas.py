@@ -36,7 +36,12 @@ def _obj(props: dict) -> dict:
 
 _S = {"type": "string"}
 CLAIMS_SCHEMA = _obj({"claims": {"type": "array", "items": _obj({"text": _S, "readme_quote": _S})}})
-DRAFT_SCHEMA = _obj({
-    "verdict": {"type": "string", "enum": ["supported", "partial", "not_found"]},
-    "file_path": _S, "quote": _S, "reasoning": _S, "next_query": _S,
-})
+
+
+def draft_schema(paths: list[str]) -> dict:
+    """The model may only cite files it was shown, so a misspelled path is impossible."""
+    return _obj({
+        "verdict": {"type": "string", "enum": ["supported", "partial", "not_found"]},
+        "file_path": {"type": "string", "enum": [*dict.fromkeys(paths), ""]},
+        "quote": _S, "reasoning": _S, "next_query": _S,
+    })

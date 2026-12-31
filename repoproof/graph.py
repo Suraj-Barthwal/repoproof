@@ -106,6 +106,8 @@ def retrieve(state: State, config: RunnableConfig) -> State:
     ctx, idx = ctx_of(config), state["idx"]
     if state["search_round"] == 1:
         ctx.trace("Retriever", f"Claim {idx + 1}: {state['claims'][idx]['text']}", claim_idx=idx)
+    # A second search adds to the first one's evidence instead of replacing it.
+    earlier = state["chunks"] if state["search_round"] > 1 else []
     hits, size = [], 0
     for chunk in ctx.index.search(state["query"], exclude=set(map(tuple, state["seen"]))):
         if hits and size + len(chunk.text) > settings.EVIDENCE_CHARS:
@@ -116,7 +118,10 @@ def retrieve(state: State, config: RunnableConfig) -> State:
         size += len(chunk.text)
     places = ", ".join(f"{c.path}:{c.start}" for c in hits[:4]) or "nothing"
     ctx.trace("Retriever", f"Search {state['search_round']} returned {places}", claim_idx=idx)
-    return {"chunks": hits, "seen": state["seen"] + [(c.path, c.start) for c in hits]}
+    if earlier and not hits:
+        return {"route": "record"}      # nothing new to judge, so "not found" stands
+    return {"route": "verify", "chunks": hits + earlier,
+            "seen": state["seen"] + [(c.path, c.start) for c in hits]}
 
 
 def verify(state: State, config: RunnableConfig) -> State:
@@ -148,7 +153,8 @@ def guard_node(state: State, config: RunnableConfig) -> State:
         if draft.next_query.strip() and state["search_round"] < settings.MAX_SEARCH_ROUNDS:
             ctx.trace("Guard", f"Not accepting 'not found' yet. Searching again for: {draft.next_query[:120]}",
                       claim_idx=idx)
-            return {"route": "search", "query": draft.next_query, "search_round": state["search_round"] + 1}
+            return {"route": "search", "query": draft.next_query, "search_round": state["search_round"] + 1,
+                    "outcome": base}
         return {"route": "record", "outcome": base}
 
     result = guard.check(ctx.repo.files, draft.file_path, draft.quote)
@@ -210,7 +216,7 @@ def build():
     g.add_edge(START, "ingest")
     g.add_edge("ingest", "extract")
     g.add_conditional_edges("extract", more, ["retrieve", "reporter"])
-    g.add_edge("retrieve", "verify")
+    g.add_conditional_edges("retrieve", lambda s: s["route"], ["verify", "record"])
     g.add_edge("verify", "guard")
     g.add_conditional_edges("guard", lambda s: s["route"],
                             {"retry": "verify", "search": "retrieve", "record": "record"})
