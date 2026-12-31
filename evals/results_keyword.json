@@ -1,0 +1,80 @@
+{
+  "engine": "keyword",
+  "models": [],
+  "correct": 6,
+  "total": 10,
+  "guard_rejections": 0,
+  "seconds": 0.0,
+  "rows": [
+    {
+      "claim": "Create a task with a POST request to /tasks",
+      "label": "supported",
+      "verdict": "supported",
+      "correct": true,
+      "evidence": "tinytasks/main.py:21"
+    },
+    {
+      "claim": "Tasks are stored in a SQLite database",
+      "label": "supported",
+      "verdict": "partial",
+      "correct": false,
+      "evidence": "tinytasks/db.py:3"
+    },
+    {
+      "claim": "Passwords are hashed with PBKDF2 before storage",
+      "label": "supported",
+      "verdict": "partial",
+      "correct": false,
+      "evidence": "tinytasks/auth.py:14"
+    },
+    {
+      "claim": "Export all tasks as a CSV file",
+      "label": "supported",
+      "verdict": "supported",
+      "correct": true,
+      "evidence": "tinytasks/main.py:26"
+    },
+    {
+      "claim": "Request titles are limited to 200 characters",
+      "label": "partial",
+      "verdict": "not_found",
+      "correct": false,
+      "evidence": ""
+    },
+    {
+      "claim": "Login is rate limited to 5 attempts per minute",
+      "label": "supported",
+      "verdict": "not_found",
+      "correct": false,
+      "evidence": ""
+    },
+    {
+      "claim": "Delete and restore tasks from a trash folder",
+      "label": "partial",
+      "verdict": "partial",
+      "correct": true,
+      "evidence": "tinytasks/main.py:35"
+    },
+    {
+      "claim": "Real-time updates are pushed over WebSockets",
+      "label": "not_found",
+      "verdict": "not_found",
+      "correct": true,
+      "evidence": ""
+    },
+    {
+      "claim": "Payments are processed with Stripe",
+      "label": "not_found",
+      "verdict": "not_found",
+      "correct": true,
+      "evidence": ""
+    },
+    {
+      "claim": "Two-factor authentication protects every account",
+      "label": "not_found",
+      "verdict": "not_found",
+      "correct": true,
+      "evidence": ""
+    }
+  ]
+}

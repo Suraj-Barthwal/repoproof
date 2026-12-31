@@ -1,0 +1,12 @@
+[
+  {"text": "Create a task with a POST request to /tasks", "label": "supported"},
+  {"text": "Tasks are stored in a SQLite database", "label": "supported"},
+  {"text": "Passwords are hashed with PBKDF2 before storage", "label": "supported"},
+  {"text": "Export all tasks as a CSV file", "label": "supported"},
+  {"text": "Request titles are limited to 200 characters", "label": "partial"},
+  {"text": "Login is rate limited to 5 attempts per minute", "label": "supported"},
+  {"text": "Delete and restore tasks from a trash folder", "label": "partial"},
+  {"text": "Real-time updates are pushed over WebSockets", "label": "not_found"},
+  {"text": "Payments are processed with Stripe", "label": "not_found"},
+  {"text": "Two-factor authentication protects every account", "label": "not_found"}
+]
