@@ -5,6 +5,8 @@ verdict (supported, partial, not found or unverified) with the file, line and ex
 
 **Live app:** https://repoproof-l6vb.onrender.com (free hosting, so the first visit can take a minute to wake up)
 
+**Demo video (1 min):** https://youtu.be/Sr6-Po9SPbA
+
 Built for the Zyrelyx Global AI Hackathon, December 2026.
 
 ## Why it is different
@@ -207,4 +209,4 @@ repository, so it is a sanity check and not a benchmark.
 
 FastAPI, Uvicorn, LangGraph, rank-bm25, HTTPX, Pydantic and python-dotenv. LLM inference by Groq running
 OpenAI's gpt-oss open-weight models. The PDF is made with ReportLab. Developed with AI coding assistance
-from Claude Code. All application code was written during the hackathon window.
+from Claude Code. The demo video's voiceover is AI generated with Kokoro (open source). All application code was written during the hackathon window.

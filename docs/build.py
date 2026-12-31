@@ -178,7 +178,8 @@ def story():
                   "Persistent storage and private repository support."])
     s += [P("Credits", h2),
           P("FastAPI, Uvicorn, LangGraph, rank-bm25, HTTPX, Pydantic, python-dotenv and ReportLab. LLM inference by Groq "
-            "running OpenAI's gpt-oss open-weight models. Developed with AI coding assistance from Claude Code.")]
+            "running OpenAI's gpt-oss open-weight models. Developed with AI coding assistance from Claude Code."
+            " The demo video's voiceover is AI generated with Kokoro (open source).")]
     return s
 
 
