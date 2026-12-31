@@ -3,6 +3,8 @@
 RepoProof audits a public GitHub repository's README against its source code. Each claim gets a
 verdict (supported, partial, not found or unverified) with the file, line and exact quote behind it.
 
+**Live app:** https://repoproof-l6vb.onrender.com (free hosting, so the first visit can take a minute to wake up)
+
 Built for the Zyrelyx Global AI Hackathon, December 2026.
 
 ## Why it is different
@@ -153,6 +155,7 @@ enter `GROQ_API_KEY`. `GITHUB_TOKEN` is optional and raises the GitHub API limit
 | "Not found" on the first search | The Verifier proposes new search terms and searches once more |
 | Invalid JSON from the LLM | Strict schema, Pydantic validation, one retry |
 | Groq rate limit | Fallback model, then wait as instructed by `retry-after` |
+| GitHub API limit reached | Reads the same commit through GitHub's normal download route; no token needed |
 | Several audits at once | They take turns on the Groq quota, so none is starved |
 | Groq quota used up or key rejected | The run continues in keyword mode and says so |
 | Prompt injection in a repository | Content is fenced with a random marker and treated as data; the guard still applies |

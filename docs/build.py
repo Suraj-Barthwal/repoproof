@@ -144,6 +144,7 @@ def story():
                  ["The LLM fabricates a quote", "Rejected with a reason, up to two retries, then unverified."],
                  ["Invalid JSON", "Strict schema, Pydantic validation and one retry."],
                  ["Groq rate limit", "Switch to a fallback model, then wait as long as Groq asks."],
+                 ["GitHub API limit reached", "Reads the same commit through GitHub's normal download route."],
                  ["Several audits at once", "They take turns on the Groq quota, so none is starved."],
                  ["Groq quota used up", "The audit continues in keyword mode, labelled as weaker."],
                  ["Malicious text in a repository", "Fenced with a random marker and treated as data. The guard still applies."],
