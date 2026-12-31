@@ -5,7 +5,7 @@ verdict (supported, partial, not found or unverified) with the file, line and ex
 
 **Live app:** https://repoproof-l6vb.onrender.com (free hosting, so the first visit can take a minute to wake up)
 
-**Demo video (1 min):** https://youtu.be/Sr6-Po9SPbA
+**Demo video (1 min):** https://youtu.be/jNPPqjdnRNE?si=Id1lyfxPbRzy5uim
 
 Built for the Zyrelyx Global AI Hackathon, December 2026.
 
