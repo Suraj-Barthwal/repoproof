@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepoProof</title>
+<meta name="description" content="Checks every README claim against the source code, with evidence you can click.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23123c3a'/><path d='M4 8.5l3 3 5-7' stroke='%23fff' stroke-width='2' fill='none'/></svg>">
+<style>
+:root{--bg:#e9eef0;--panel:#fff;--ink:#132326;--soft:#526468;--line:#cbd6d9;--brand:#123c3a;
+--ok:#0b6b45;--okbg:#dff3e8;--part:#855000;--partbg:#fbecd0;--no:#a8231c;--nobg:#fbe2df;--un:#4d5a5e;--unbg:#e3e9eb;
+--mono:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main,header{max-width:1240px;margin:auto;padding:0 24px}
+header{padding-top:36px}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin:0;max-width:22ch;text-wrap:balance}
+h2{font-size:17px;margin:0}
+.brand{font-weight:700;color:var(--brand);margin:0 0 14px}
+.lead{color:var(--soft);max-width:62ch;margin:10px 0 22px}
+form{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=text],select{font:inherit;color:inherit;border:1px solid #8fa1a5;border-radius:7px;padding:10px 12px;background:#fff}
+input[type=text]{flex:1 1 320px;min-width:0;font-family:var(--mono);font-size:15px}
+button{font:inherit;font-weight:600;border-radius:7px;padding:10px 18px;cursor:pointer;border:1px solid var(--brand);background:var(--brand);color:#fff}
+button.alt{background:#fff;color:var(--brand)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #2f8f8a;outline-offset:2px}
+.opts{margin-top:12px;font-size:14px;color:var(--soft);gap:20px}
+.opts select{padding:4px 8px;margin-left:6px}
+.note{font-size:14px;margin:12px 0 0;padding:9px 12px;border-radius:7px;background:var(--partbg);color:#5d3900}
+.error{background:var(--nobg);color:var(--no)}
+[hidden]{display:none!important}
+#work{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;margin:24px 0 60px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0}
+.sum{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.score{font-size:44px;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.score small{font-size:17px;font-weight:500;color:var(--soft);letter-spacing:0}
+.meta{font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+.sum>div:nth-child(2){flex:1 1 260px;min-width:0}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.tag{font-size:13px;font-weight:600;border-radius:5px;padding:2px 8px;white-space:nowrap}
+.supported{background:var(--okbg);color:var(--ok)}.partial{background:var(--partbg);color:var(--part)}
+.not_found{background:var(--nobg);color:var(--no)}.unverified{background:var(--unbg);color:var(--un)}
+.claim{padding:16px 20px;border-bottom:1px solid var(--line)}
+.claim:last-child{border-bottom:0}
+.claim .top{display:flex;gap:14px;justify-content:space-between;align-items:flex-start}
+.claim h3{font-size:16px;font-weight:600;margin:0;overflow-wrap:anywhere}
+.why{font-size:14px;color:var(--soft);margin:5px 0 0;overflow-wrap:anywhere}
+.proof{margin-top:10px;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.path{font:13px var(--mono);background:#f1f5f6;padding:6px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.path a{color:#0b5a63}
+pre{margin:0;padding:10px;font:13px/1.55 var(--mono);overflow-x:auto}
+.empty{padding:28px 20px;color:var(--soft)}
+#trace{position:sticky;top:16px}
+#trace .head{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+#state{font-size:13px;color:var(--soft)}
+#log{list-style:none;margin:0;padding:8px 0;max-height:68vh;overflow-y:auto;font-size:13px}
+#log li{padding:5px 16px 5px 13px;border-left:3px solid transparent;overflow-wrap:anywhere}
+#log b{display:inline-block;margin-right:6px}
+#log .ok{border-color:var(--ok)}#log .warn{border-color:#c98612;background:#fffaf0}
+#log .reject{border-color:var(--no);background:#fff6f5}
+details{padding:14px 20px;font-size:14px;border-top:1px solid var(--line)}
+details ul{margin:8px 0 0;padding-left:20px;font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
+#recent{margin:16px 0 0;font-size:14px;color:var(--soft)}
+#recent a{color:#0b5a63;margin-right:16px;display:inline-block;padding:3px 0}
+@media(max-width:900px){#work{grid-template-columns:minmax(0,1fr)}#trace{position:static;order:-1}#log{max-height:220px}h1{font-size:28px}main,header{padding-left:16px;padding-right:16px}}
+</style>
+</head>
+<body>
+<header>
+  <p class="brand">RepoProof</p>
+  <h1>Does the code do what the README says?</h1>
+  <p class="lead">Paste a public GitHub repository. Agents check each README claim against the source, and every quote they cite must exist in the file or the verdict is thrown out.</p>
+</header>
+<main>
+  <form id="form">
+    <div class="row">
+      <input type="text" id="url" aria-label="GitHub repository URL" placeholder="https://github.com/owner/repo" autocomplete="off" spellcheck="false">
+      <button id="go">Audit repository</button>
+      <button id="sample" type="button" class="alt">Try the test repo</button>
+    </div>
+    <div class="row opts">
+      <label>Claims to check<select id="max"><option>3</option><option selected>5</option><option>10</option></select></label>
+      <label><input type="checkbox" id="fault"> Slip in one fake quote to test the guard</label>
+    </div>
+    <p class="note" id="mode" hidden></p>
+    <p class="note error" id="error" role="alert" hidden></p>
+  </form>
+  <p id="recent" hidden></p>
+  <div id="work" hidden>
+    <section class="panel" aria-label="Audit results">
+      <div class="sum">
+        <div class="score" id="score">–</div>
+        <div><h2 id="repo"></h2><div class="meta" id="meta"></div><div class="tags" id="counts"></div></div>
+        <a id="dl" class="meta" hidden>Download report</a>
+      </div>
+      <div id="claims" aria-live="polite"></div>
+      <details id="skipped" hidden><summary></summary><ul></ul></details>
+    </section>
+    <aside class="panel" id="trace" aria-label="Agent trace">
+      <div class="head"><h2>Agent trace</h2><span id="state"></span></div>
+      <ul id="log"></ul>
+    </aside>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const LABEL={supported:"Supported",partial:"Partial",not_found:"Not found",unverified:"Unverified"};
+let source=null,current=null;
+// Repository text is untrusted: it only ever reaches the page through textContent.
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function fail(msg){$("error").textContent=msg;$("error").hidden=!msg}
+function busy(on){$("go").disabled=$("sample").disabled=on}
+async function json(url,opt){
+  const r=await fetch(url,opt),d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(typeof d.detail==="string"?d.detail:"The request failed. Check the input and try again.");
+  return d}
+async function start(sample){
+  fail("");busy(true);$("work").hidden=true;
+  try{
+    const run=await json("/api/runs",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({url:$("url").value,sample,max_claims:+$("max").value,inject_fault:$("fault").checked})});
+    open(run.id,run.cached);
+  }catch(e){fail(e instanceof TypeError?"The server could not be reached. Try again in a minute.":e.message);busy(false)}
+}
+function open(id,cached){
+  if(source)source.close();
+  current=id;location.hash=id;busy(true);
+  $("work").hidden=false;$("log").replaceChildren();$("claims").replaceChildren(el("p","empty","Reading the repository…"));
+  $("score").textContent="–";$("counts").replaceChildren();$("meta").textContent="";$("skipped").hidden=$("dl").hidden=true;
+  $("state").textContent=cached?"Saved audit":"Running";
+  refresh(id);
+  source=new EventSource(`/api/runs/${id}/events`);
+  source.onmessage=m=>{
+    const t=JSON.parse(m.data),li=el("li",t.level);
+    li.append(el("b","",t.agent),t.message);
+    const log=$("log"),pinned=log.scrollHeight-log.scrollTop-log.clientHeight<60;
+    log.append(li);if(pinned)log.scrollTop=log.scrollHeight;
+    if(t.agent==="Recorder"||t.agent==="Extractor")refresh(id)};
+  source.addEventListener("end",async()=>{source.close();await refresh(id);busy(false);
+    $("state").textContent=cached?"Saved audit":"Finished";recent()});
+  source.onerror=()=>{if(source.readyState===2){busy(false);$("state").textContent="Disconnected"}};
+}
+async function refresh(id){
+  let run;try{run=await json(`/api/runs/${id}`)}catch(e){fail(e.message);$("work").hidden=true;busy(false);return}
+  if(id!==current)return;
+  const live=run.sha!=="bundled",repoUrl=`https://github.com/${run.repo}`;
+  $("repo").textContent=run.repo;
+  const engine={llm:"LLM verdicts",keyword:"Keyword mode, no LLM",mixed:"LLM, then keyword mode"}[run.engine];
+  $("meta").textContent=(live?`Commit ${run.sha.slice(0,7)}. `:"Bundled test repo with deliberate lies. ")+engine+
+    (run.report?`. ${run.report.files_read} files read in ${run.report.seconds}s. Guard rejected ${run.report.rejections}.`:"");
+  if(run.claims.length)$("claims").replaceChildren(...run.claims.map(c=>claim(c,live&&`${repoUrl}/blob/${run.sha}/`)));
+  else if(run.status==="done")$("claims").replaceChildren(el("p","empty","No checkable claims were found in this README."));
+  if(run.error){$("claims").replaceChildren(el("p","empty",run.error));$("state").textContent="Failed"}
+  if(!run.report)return;
+  const s=$("score");s.textContent=run.report.score??"n/a";if(run.report.score!=null)s.append(el("small","","/100"));
+  $("counts").replaceChildren(...Object.entries(run.report.counts).filter(([,n])=>n).map(([v,n])=>el("span",`tag ${v}`,`${n} ${LABEL[v].toLowerCase()}`)));
+  $("dl").href=`/api/runs/${id}/report.md`;$("dl").hidden=false;
+  const sk=run.report.skipped,box=$("skipped");box.hidden=!sk.length;
+  box.querySelector("summary").textContent=`${sk.length} files were not searched, so "Not found" may be incomplete`;
+  box.querySelector("ul").replaceChildren(...sk.map(f=>el("li","",`${f.path} (${f.reason})`)));
+}
+function claim(c,base){
+  const box=el("article","claim"),top=el("div","top");
+  top.append(el("h3","",c.text),el("span",`tag ${c.verdict}`,LABEL[c.verdict]));box.append(top);
+  let why=c.reasoning||"";
+  if(c.rejections)why+=` Guard rejections: ${c.rejections}.`;
+  if(why)box.append(el("p","why",why));
+  if(c.file_path){
+    const p=el("div","proof"),head=el("div","path"),where=`${c.file_path}:${c.line_start}`;
+    if(base){const a=el("a","",where);a.href=base+c.file_path.split("/").map(encodeURIComponent).join("/")+`#L${c.line_start}-L${c.line_end}`;a.target="_blank";a.rel="noopener";head.append(a)}
+    else head.textContent=where;
+    p.append(head,el("pre","",c.quote));box.append(p)}
+  return box}
+async function recent(){
+  try{const r=await json("/api/runs");$("recent").hidden=!r.length;$("recent").replaceChildren("Recent audits: ",
+    ...r.map(x=>{const a=el("a","",`${x.repo} (${x.score??"n/a"})`);a.href="#"+x.id;return a}))}catch{}}
+$("form").onsubmit=e=>{e.preventDefault();start(false)};
+$("sample").onclick=()=>start(true);
+onhashchange=()=>{const id=location.hash.slice(1);if(id&&id!==current)open(id,true)};
+json("/api/config").then(c=>{if(c.engine==="keyword"){$("mode").textContent="Keyword mode: no LLM key is set, so verdicts come from word overlap and are weaker.";$("mode").hidden=false}}).catch(()=>{});
+recent();if(location.hash.length>1)open(location.hash.slice(1),true);
+</script>
+</body>
+</html>
