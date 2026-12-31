@@ -197,7 +197,7 @@ repository, so it is a sanity check and not a benchmark.
 - "Not found" means not found in the files that were read. Check the skipped-files list.
 - Static reading only: performance and runtime behaviour cannot be verified.
 - Free hosting sleeps when idle, and its SQLite file is lost on restart.
-- Groq's free tier has low limits, 100 requests a day per model at the time of writing. A 5-claim audit usually takes
+- Groq's free tier has low limits, such as 100 requests a day per model at the time of writing. A 5-claim audit usually takes
   about a minute, longer when several run at once.
 
 ## Credits
